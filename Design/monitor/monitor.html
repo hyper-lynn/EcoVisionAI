@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>EcoVision AI - Monitor</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-error": "#ffffff",
+                        "primary-fixed": "#6ffbbe",
+                        "on-primary-fixed": "#002113",
+                        "on-secondary": "#ffffff",
+                        "primary": "#006c49",
+                        "on-secondary-container": "#fefcff",
+                        "primary-container": "#10b981",
+                        "inverse-surface": "#2d3133",
+                        "tertiary": "#565e74",
+                        "on-secondary-fixed": "#001a42",
+                        "secondary-container": "#2170e4",
+                        "surface-container-highest": "#e0e3e5",
+                        "surface-container-lowest": "#ffffff",
+                        "primary-fixed-dim": "#4edea3",
+                        "surface-variant": "#e0e3e5",
+                        "secondary-fixed-dim": "#adc6ff",
+                        "inverse-primary": "#4edea3",
+                        "on-tertiary-fixed-variant": "#3f465c",
+                        "tertiary-fixed": "#dae2fd",
+                        "surface-container": "#eceef0",
+                        "on-surface": "#191c1e",
+                        "background": "#f7f9fb",
+                        "surface-dim": "#d8dadc",
+                        "secondary": "#0058be",
+                        "on-surface-variant": "#3c4a42",
+                        "on-primary-container": "#00422b",
+                        "inverse-on-surface": "#eff1f3",
+                        "surface": "#f7f9fb",
+                        "on-primary": "#ffffff",
+                        "on-secondary-fixed-variant": "#004395",
+                        "surface-container-high": "#e6e8ea",
+                        "on-tertiary-container": "#31394d",
+                        "error": "#ba1a1a",
+                        "surface-tint": "#006c49",
+                        "on-tertiary": "#ffffff",
+                        "on-primary-fixed-variant": "#005236",
+                        "on-background": "#191c1e",
+                        "outline": "#6c7a71",
+                        "surface-container-low": "#f2f4f6",
+                        "tertiary-fixed-dim": "#bec6e0",
+                        "error-container": "#ffdad6",
+                        "secondary-fixed": "#d8e2ff",
+                        "surface-bright": "#f7f9fb",
+                        "on-error-container": "#93000a",
+                        "outline-variant": "#bbcabf",
+                        "tertiary-container": "#9ba2bb",
+                        "on-tertiary-fixed": "#131b2e"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "base": "8px",
+                        "container-padding": "24px",
+                        "gutter": "16px",
+                        "section-gap": "40px"
+                    },
+                    "fontFamily": {
+                        "headline-lg-mobile": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-md": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "body-lg": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-lg-mobile": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+                        "headline-md": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+                        "display-lg": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "label-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+                        "body-md": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+                        "label-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "600" }],
+                        "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+                        "body-lg": ["18px", { "lineHeight": "28px", "fontWeight": "400" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .ai-bounding-box {
+            position: absolute;
+            border: 2px solid theme('colors.secondary');
+            pointer-events: none;
+        }
+        .ai-label {
+            position: absolute;
+            top: -24px;
+            left: -2px;
+            background-color: theme('colors.secondary');
+            color: theme('colors.on-secondary');
+            padding: 2px 8px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .pulse-dot {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(33, 112, 228, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(33, 112, 228, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(33, 112, 228, 0); }
+        }
+    </style>
+</head>
+<body class="bg-background text-on-background font-body-md min-h-screen pt-16">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-container-padding h-16 bg-surface shadow-sm">
+<div class="flex items-center gap-4">
+<span class="font-headline-md text-headline-md font-bold text-primary">EcoVision AI</span>
+</div>
+<!-- Desktop Nav -->
+<nav class="hidden md:flex gap-8">
+<a class="text-on-surface-variant hover:bg-surface-container-high transition-colors px-3 py-2 rounded-lg font-label-md text-label-md flex items-center gap-2" href="#">
+<span class="material-symbols-outlined text-[20px]">dashboard</span>
+                Dashboard
+            </a>
+<a class="text-primary hover:bg-surface-container-high transition-colors px-3 py-2 rounded-lg font-label-md text-label-md flex items-center gap-2" href="#">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">videocam</span>
+                Monitor
+            </a>
+<a class="text-on-surface-variant hover:bg-surface-container-high transition-colors px-3 py-2 rounded-lg font-label-md text-label-md flex items-center gap-2" href="#">
+<span class="material-symbols-outlined text-[20px]">history</span>
+                Logs
+            </a>
+<a class="text-on-surface-variant hover:bg-surface-container-high transition-colors px-3 py-2 rounded-lg font-label-md text-label-md flex items-center gap-2" href="#">
+<span class="material-symbols-outlined text-[20px]">analytics</span>
+                Analytics
+            </a>
+</nav>
+<div class="flex items-center gap-4">
+<button class="w-10 h-10 rounded-full bg-surface-container-highest flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<div class="w-10 h-10 rounded-full overflow-hidden bg-surface-container-highest">
+<img alt="User Profile" class="w-full h-full object-cover" data-alt="A clean, professional headshot of a facility manager in a modern, well-lit corporate environment. The lighting is soft and high-key, conveying a sense of reliability and eco-consciousness, matching a light-mode corporate modern design system." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAzC1QscRC6TRsHLx1cFcOOg8gJSCLYrvHczemcvV0kOyad5D6h2DdKXmXo9xWDtKlcFSYqPq8YGX974_P8cWO8NxSQNTeh1B2wBNK5ef77epAw2-1NkH-m0Dxvzb1a2dTbn-Tv-hMKvACJulQDTrCxzS9Sp-tNcPslsHYO5dhpcFiZitwRI3459JmvZ8aJ_KxIQbq-H1_Qx52yg1H8NlyPJ02Qjtr6NqgK6QUP87xkZxiJQXB0c5cE0A"/>
+</div>
+</div>
+</header>
+<!-- Main Content Area -->
+<main class="max-w-[1600px] mx-auto p-container-padding flex flex-col lg:flex-row gap-gutter h-[calc(100vh-64px)] pb-24 md:pb-container-padding">
+<!-- Left Sidebar: Camera Controls -->
+<aside class="hidden lg:flex flex-col w-64 gap-base shrink-0">
+<h2 class="font-label-md text-label-md text-on-surface-variant mb-2 px-2 uppercase tracking-wider">Sectors</h2>
+<button class="flex items-center gap-3 p-3 rounded-lg bg-surface-container border border-primary text-primary transition-colors text-left w-full shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">videocam</span>
+<div>
+<div class="font-label-md text-label-md">Sector 1: Plaza</div>
+<div class="font-label-sm text-label-sm text-primary opacity-80">Live • AI Active</div>
+</div>
+</button>
+<button class="flex items-center gap-3 p-3 rounded-lg bg-surface hover:bg-surface-container-high border border-transparent transition-colors text-left w-full">
+<span class="material-symbols-outlined text-on-surface-variant">videocam_off</span>
+<div>
+<div class="font-label-md text-label-md text-on-surface">Sector 2: Park East</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">Offline</div>
+</div>
+</button>
+<button class="flex items-center gap-3 p-3 rounded-lg bg-surface hover:bg-surface-container-high border border-transparent transition-colors text-left w-full">
+<span class="material-symbols-outlined text-on-surface-variant">videocam</span>
+<div>
+<div class="font-label-md text-label-md text-on-surface">Sector 3: Transit</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">Standby</div>
+</div>
+</button>
+<div class="mt-auto bg-surface p-4 rounded-xl border border-surface-container-high shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
+<div class="font-label-md text-label-md mb-2">System Status</div>
+<div class="flex items-center gap-2 font-label-sm text-label-sm text-primary mb-1">
+<span class="w-2 h-2 rounded-full bg-primary-container pulse-dot"></span>
+                    AI Engine Online
+                </div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">Processing 30fps • Latency 12ms</div>
+</div>
+</aside>
+<!-- Center: Live AI Monitor -->
+<section class="flex-1 flex flex-col gap-4 min-w-0">
+<div class="flex justify-between items-center bg-surface p-4 rounded-xl border border-surface-container-high shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
+<div>
+<h1 class="font-headline-md text-headline-md text-on-surface">Live AI Monitor</h1>
+<p class="font-body-md text-body-md text-on-surface-variant">Sector 1: Plaza Main Entrance</p>
+</div>
+<div class="flex items-center gap-3">
+<div class="flex items-center gap-2 bg-secondary/10 px-3 py-1.5 rounded-full border border-secondary/20">
+<span class="w-2 h-2 rounded-full bg-secondary pulse-dot"></span>
+<span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider font-bold">AI Detecting</span>
+</div>
+<div class="flex items-center gap-2 bg-error/10 px-3 py-1.5 rounded-full border border-error/20">
+<span class="w-2 h-2 rounded-full bg-error"></span>
+<span class="font-label-sm text-label-sm text-error uppercase tracking-wider font-bold">Recording</span>
+</div>
+</div>
+</div>
+<div class="relative w-full rounded-xl overflow-hidden bg-inverse-surface aspect-video shadow-[0_10px_20px_rgba(0,0,0,0.1)] border border-surface-container-high">
+<img alt="Live Feed" class="w-full h-full object-cover" data-alt="A high-definition security camera feed of a modern, clean urban public plaza in bright daylight. The scene is structured and architectural, with subtle high-tech overtones fitting a light-mode corporate eco-management system. Several pedestrians are walking, and there are clearly visible modern waste receptacles. The image has a calm, analytical tone, perfect for an AI monitoring dashboard." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDIu1N2y04nJJ3UbGTZPh-LhF0Dt6CDIXlXquHQ-YvHKISZtXBxZgnAP5BQ3utmdXF4andjmkFCz6kA-c9T9eYrqMvB2hWCrMysGVZ2z-OwJHmUqFMq-G8MP86InBoGusZFIJpVNOL7EMsA4JtZnI-I2QvcZZ8ET8su5o5kM7EO5IC-B0S7BoK9E7SyhsegzwS6v1trdlIwAXRBtRu2YuHVQ-7ozKykar-ZCKwXOqGdbEKBLKcrd4M0HQ"/>
+<!-- Overlay Gradient -->
+<div class="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-transparent pointer-events-none"></div>
+<!-- Bounding Boxes -->
+<div class="ai-bounding-box" style="top: 30%; left: 45%; width: 10%; height: 40%;">
+<div class="ai-label flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">person</span>
+                        Person 98%
+                    </div>
+</div>
+<div class="ai-bounding-box" style="top: 65%; left: 52%; width: 4%; height: 5%; border-color: theme('colors.error');">
+<div class="ai-label bg-error flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">delete</span>
+                        Waste 92%
+                    </div>
+</div>
+<!-- Timestamp -->
+<div class="absolute top-4 right-4 text-white font-mono font-label-md text-label-md drop-shadow-md bg-black/20 px-2 py-1 rounded">
+                    2023-10-27 14:32:05 UTC
+                </div>
+</div>
+<!-- Quick Stats Row -->
+<div class="grid grid-cols-3 gap-4">
+<div class="bg-surface p-4 rounded-xl border border-surface-container-high shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col justify-center">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wide">Total People</span>
+<span class="font-headline-lg text-headline-lg text-on-surface">142</span>
+</div>
+<div class="bg-surface p-4 rounded-xl border border-surface-container-high shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col justify-center">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wide">Litter Events</span>
+<span class="font-headline-lg text-headline-lg text-error">3</span>
+</div>
+<div class="bg-surface p-4 rounded-xl border border-surface-container-high shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col justify-center">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wide">Cleanliness Score</span>
+<span class="font-headline-lg text-headline-lg text-primary">94%</span>
+</div>
+</div>
+</section>
+<!-- Right Sidebar: Real-time Detections -->
+<aside class="w-full lg:w-80 flex flex-col gap-4 shrink-0 overflow-hidden">
+<div class="flex justify-between items-center px-1">
+<h2 class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">Real-time Detections</h2>
+<button class="text-secondary font-label-sm text-label-sm hover:underline">View All</button>
+</div>
+<div class="flex flex-col gap-3 overflow-y-auto pr-2 pb-4">
+<!-- Detection Card 1 -->
+<div class="bg-surface rounded-xl border border-error/30 shadow-[0_2px_8px_rgba(0,0,0,0.04)] overflow-hidden flex flex-col relative">
+<div class="absolute top-2 right-2 bg-error text-on-error font-label-sm text-label-sm px-2 py-0.5 rounded-full z-10 flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">flag</span>
+                        Flagged
+                    </div>
+<div class="h-24 w-full relative bg-surface-container-high">
+<img alt="Detection Snapshot" class="w-full h-full object-cover" data-alt="A tight, high-resolution crop of a security camera frame showing a person dropping a small piece of trash onto a modern plaza pavement. The image is clear, analytical, and fits a high-tech corporate light-mode monitoring interface, focusing on precision and clarity over drama." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC9wobHE_4w-X-4xqKmINGm0kZNelpBBupz8Sz717CntXjvbtQHeQEb1qiJy7OiasGtAHI1GnoXmg6__OJVBr83sD-EmpmNRPDYCNP2jLh8cl6mcFf5dbxgdgZPHNpIdfnvcqTCxzcWN6YF6yyaLXiZrT2LWFznXm77r9etYImd7WwcuCNd7ivt1MvZsh9OloaUijHkqd5g1DqRMR75OKiRqiMYpfqj6UeLcyuBhue8N8eInqLxz6HFgA"/>
+</div>
+<div class="p-3">
+<div class="flex justify-between items-start mb-2">
+<span class="font-label-md text-label-md text-on-surface">Littering Detected</span>
+<span class="font-label-sm text-label-sm text-secondary font-bold">92%</span>
+</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant mb-3">14:31:45 • Sector 1 Plaza</div>
+<button class="w-full py-1.5 rounded bg-secondary text-on-secondary font-label-sm text-label-sm hover:bg-secondary/90 transition-colors">Review Detection</button>
+</div>
+</div>
+<!-- Detection Card 2 -->
+<div class="bg-surface rounded-xl border border-surface-container-high shadow-[0_2px_8px_rgba(0,0,0,0.04)] overflow-hidden flex flex-col relative opacity-70">
+<div class="h-24 w-full relative bg-surface-container-high">
+<img alt="Detection Snapshot" class="w-full h-full object-cover" data-alt="A tight crop of a security camera frame showing an overflowing waste bin in a clean urban environment. The lighting is bright and modern, consistent with a corporate environmental monitoring dashboard." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDJ8M7Xf28NHU3SPeMCwGp_kpV4g2p36W8rM4tLVaz5rnEAUQj7lrw6g6YpY_N12vjoU69efSXsuzE7DQuWMEckbf7CyaiZaaj_Hy5rwqiFj4Q_SGk7ufYktUiKiD4smu_heFtADeEeJ5TVCZj14rL6xvMUKZ0Jy4kI3zkLbRK_NzPp68kQOArbNw4gnkbtIhWNBi6q9HdJQ3XyoMA50YnnfhYhwYJiHFD2-ZxYd3DjpIE6SwBVZakLGw"/>
+</div>
+<div class="p-3">
+<div class="flex justify-between items-start mb-2">
+<span class="font-label-md text-label-md text-on-surface">Bin Capacity &gt; 95%</span>
+<span class="font-label-sm text-label-sm text-secondary font-bold">88%</span>
+</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant mb-3">14:20:12 • Sector 1 East</div>
+<button class="w-full py-1.5 rounded border border-secondary text-secondary font-label-sm text-label-sm hover:bg-secondary/10 transition-colors">Dispatch Team</button>
+</div>
+</div>
+</div>
+</aside>
+</main>
+<!-- BottomNavBar (Mobile Only) -->
+<nav class="md:hidden fixed bottom-0 w-full z-50 flex justify-around items-center px-4 py-3 pb-safe bg-surface-container-lowest shadow-[0_-2px_10px_rgba(0,0,0,0.1)] rounded-t-xl border-t-0">
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-5 py-1" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-label-sm text-label-sm mt-1">Dashboard</span>
+</a>
+<a class="flex flex-col items-center justify-center bg-secondary-container text-on-secondary-container rounded-full px-5 py-1" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">videocam</span>
+<span class="font-label-sm text-label-sm mt-1">Monitor</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-5 py-1" href="#">
+<span class="material-symbols-outlined">history</span>
+<span class="font-label-sm text-label-sm mt-1">Logs</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-5 py-1" href="#">
+<span class="material-symbols-outlined">analytics</span>
+<span class="font-label-sm text-label-sm mt-1">Analytics</span>
+</a>
+</nav>
+</body></html>
