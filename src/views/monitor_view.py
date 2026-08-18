@@ -1,9 +1,10 @@
 import asyncio
 import datetime
 import flet as ft
-import src
 from state import MonitorState
 from services.camera_service import CameraService
+from services.arduino_service import ArduinoService
+from views.arduino_settings import ArduinoSettingsModal
 
 # Design System Colors from Design/monitor/monitor.md
 PRIMARY = "#006c49"            # Eco Green
@@ -154,6 +155,20 @@ def SectorSidebar(state: MonitorState):
                 ),
                 *sector_items,
                 ft.Divider(height=20, color=SURFACE_CONTAINER_HIGH),
+                ft.Container(
+                    border_radius=8,
+                    padding=12,
+                    bgcolor=SURFACE,
+                    border=ft.Border.all(1, "transparent"),
+                    on_click=lambda _e: setattr(state, "is_arduino_settings_open", True),
+                    content=ft.Row(
+                        spacing=12,
+                        controls=[
+                            ft.Icon(ft.Icons.CABLE, color=ON_SURFACE_VARIANT, size=22),
+                            ft.Text("Arduino Setup", size=14, weight=ft.FontWeight.W_600, color=ON_SURFACE),
+                        ],
+                    ),
+                ),
                 # System Status Card at bottom
                 ft.Container(
                     bgcolor=SURFACE,
@@ -873,6 +888,7 @@ def DetectionDetailModal(state: MonitorState):
 def MonitorView():
     state, _ = ft.use_state(MonitorState())
     camera_svc, _ = ft.use_state(lambda: CameraService(0))
+    arduino_svc, _ = ft.use_state(lambda: ArduinoService())
 
     # Initialize initial base64 frame immediately so image is NEVER blank
     if not state.latest_frame_base64:
@@ -923,6 +939,10 @@ def MonitorView():
                                 state.detections.pop()
                             state.litter_events = len([d for d in state.detections if d.is_flagged])
                             state.cleanliness_score = max(50, 100 - state.litter_events * 2)
+                            
+                            # Trigger Arduino Alert if connected
+                            if event["is_flagged"]:
+                                arduino_svc.trigger_litter_alert()
 
                 await asyncio.sleep(0.06)
 
@@ -968,6 +988,8 @@ def MonitorView():
                     DetectionDetailModal(state),
                     # Fullscreen Image Viewer Modal
                     FullScreenImageViewer(state),
+                    # Arduino Settings Modal
+                    ArduinoSettingsModal(state, arduino_svc),
                 ],
             ),
         ],

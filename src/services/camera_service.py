@@ -2,6 +2,7 @@ import base64
 import datetime
 import math
 import cv2
+import mediapipe as mp
 import numpy as np
 
 
@@ -18,6 +19,18 @@ class CameraService:
         self.bg_subtractor = cv2.createBackgroundSubtractorMOG2(history=300, varThreshold=30, detectShadows=False)
         self.pending_litter_event = None
         self.last_event_time = 0.0
+        # MediaPipe Pose tasks API
+        import os
+        model_path = os.path.join('src', 'models', 'pose_landmarker_lite.task')
+        BaseOptions = mp.tasks.BaseOptions
+        PoseLandmarkerOptions = mp.tasks.vision.PoseLandmarkerOptions
+        VisionRunningMode = mp.tasks.vision.RunningMode
+        options = PoseLandmarkerOptions(
+            base_options=BaseOptions(model_asset_path=model_path),
+            running_mode=VisionRunningMode.IMAGE)
+        self.pose_landmarker = mp.tasks.vision.PoseLandmarker.create_from_options(options)
+        self.mp_drawing = mp.solutions.drawing_utils if hasattr(mp, 'solutions') else None
+        
         self.connect_webcam()
 
     def connect_webcam(self) -> bool:
@@ -91,9 +104,10 @@ class CameraService:
 
     def _analyze_and_detect_litter_drops(self, frame: np.ndarray, draw_ai_boxes: bool) -> np.ndarray:
         """
-        Analyze motion vectors and detect when an object is RELEASED/DROPPED from hand.
-        Holding an object in hand triggers NO ALARM.
-        Only hand release / drop towards ground triggers ALARM!
+        Analyze motion vectors and detect when an object is RELEASED/DROPPED from person.
+        Holding an object triggers NO ALARM.
+        Only object drop towards ground triggers ALARM!
+        Now includes Pose Detection and Fire detection.
         """
         h, w, _ = frame.shape
         now_time = datetime.datetime.now().timestamp()
@@ -102,48 +116,112 @@ class CameraService:
         drop_bbox = None
         is_holding_object = False
         is_hand_released_drop = False
+        
+        is_fire_detected = False
+        fire_bbox = None
+        
+        left_wrist = None
+        right_wrist = None
 
         if self.using_webcam:
-            # Real-time background motion analysis for live webcam
+            # --- POSE DETECTION (MediaPipe Tasks API) ---
+            rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_frame)
+            try:
+                results = self.pose_landmarker.detect(mp_image)
+            except Exception:
+                results = None
+            
+            if results and results.pose_landmarks and len(results.pose_landmarks) > 0:
+                landmarks = results.pose_landmarks[0]
+                
+                if draw_ai_boxes:
+                    for lm in landmarks:
+                        lx, ly = int(lm.x * w), int(lm.y * h)
+                        cv2.circle(frame, (lx, ly), 2, (0, 255, 0), -1)
+                        
+                # Derive person bounding box from landmarks
+                x_coords = [lm.x for lm in landmarks if lm.visibility > 0.3]
+                y_coords = [lm.y for lm in landmarks if lm.visibility > 0.3]
+                
+                if x_coords and y_coords:
+                    px = max(0, int(min(x_coords) * w))
+                    py = max(0, int(min(y_coords) * h))
+                    pw = min(w - px, int(max(x_coords) * w) - px)
+                    ph = min(h - py, int(max(y_coords) * h) - py)
+                    person_bbox = (px, py, pw, ph)
+                
+                # Extract wrists (Index 15=LEFT_WRIST, 16=RIGHT_WRIST)
+                l_w = landmarks[15]
+                r_w = landmarks[16]
+                if l_w.visibility > 0.3:
+                    left_wrist = (int(l_w.x * w), int(l_w.y * h))
+                if r_w.visibility > 0.3:
+                    right_wrist = (int(r_w.x * w), int(r_w.y * h))
+            # ----------------------
+
+            # Real-time background motion analysis for live webcam (for objects/fire)
             fg_mask = self.bg_subtractor.apply(frame)
             kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
             fg_mask = cv2.morphologyEx(fg_mask, cv2.MORPH_OPEN, kernel)
+            
+            # --- FIRE DETECTION ---
+            hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+            lower_fire = np.array([0, 150, 150])
+            upper_fire = np.array([35, 255, 255])
+            fire_mask = cv2.inRange(hsv, lower_fire, upper_fire)
+            
+            fire_moving = cv2.bitwise_and(fire_mask, fg_mask)
+            
+            fire_contours, _ = cv2.findContours(fire_moving, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            for c in fire_contours:
+                if cv2.contourArea(c) > 300:
+                    x, y, w_box, h_box = cv2.boundingRect(c)
+                    is_fire_detected = True
+                    fire_bbox = (x, y, w_box, h_box)
+                    break
+            # ----------------------
 
             contours, _ = cv2.findContours(fg_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
-            large_contours = []
             small_drop_contours = []
-
             for c in contours:
                 area = cv2.contourArea(c)
-                if area > 2500:
-                    large_contours.append(c)
-                elif 80 < area < 1800:
+                if 80 < area < 1800:
                     x, y, cw, ch = cv2.boundingRect(c)
                     small_drop_contours.append((x, y, cw, ch))
 
-            if large_contours:
-                largest_c = max(large_contours, key=cv2.contourArea)
-                px, py, pw, ph = cv2.boundingRect(largest_c)
-                person_bbox = (px, py, pw, ph)
-
             if person_bbox and small_drop_contours:
                 px, py, pw, ph = person_bbox
-                # Check distance between person torso/hand level and moving object
+                
                 for dx, dy, dw, dh in small_drop_contours:
-                    # Object near hand/arm level -> HOLDING IN HAND (NO ALARM)
-                    if py <= dy <= py + ph * 0.7 and abs((px + pw // 2) - (dx + dw // 2)) < pw * 0.8:
+                    obj_cx = dx + dw // 2
+                    obj_cy = dy + dh // 2
+                    
+                    # Calculate distance to nearest wrist
+                    min_wrist_dist = float('inf')
+                    for wrist in [left_wrist, right_wrist]:
+                        if wrist:
+                            dist = math.hypot(obj_cx - wrist[0], obj_cy - wrist[1])
+                            min_wrist_dist = min(min_wrist_dist, dist)
+                            
+                    # Is the object completely outside the person's bounding box? (Separated/Split)
+                    is_separated = (dx > px + pw) or (dx + dw < px) or (dy > py + ph)
+                    
+                    # Distance threshold based on screen width
+                    threshold = max(w * 0.15, 80.0)
+                    
+                    if min_wrist_dist < threshold:
+                        # Close to wrist -> Holding object
                         is_holding_object = True
                         drop_bbox = (dx, dy, dw, dh)
-                    # Object separated below hand level towards ground -> RELEASED / DROPPED (ALARM!)
-                    elif dy > py + ph * 0.65 and dy > h * 0.4:
-                        is_hand_released_drop = True
-                        drop_bbox = (dx, dy, dw, dh)
-            elif small_drop_contours:
-                dx, dy, dw, dh = max(small_drop_contours, key=lambda b: b[2] * b[3])
-                if dy > h * 0.4:
-                    is_hand_released_drop = True
-                    drop_bbox = (dx, dy, dw, dh)
+                    else:
+                        # Far from wrist, separated from body, and falling -> Dropped
+                        if is_separated and (dy > py + ph * 0.4):
+                            # Ensure it is somewhat near the person horizontally (not a random background bird)
+                            if abs(obj_cx - (px + pw // 2)) < max(pw * 2.5, w * 0.4):
+                                is_hand_released_drop = True
+                                drop_bbox = (dx, dy, dw, dh)
         else:
             # Synthetic simulation drop tracking
             t = self.frame_count * 0.05
@@ -178,31 +256,55 @@ class CameraService:
                     cv2.putText(frame, "Holding Object (Normal)", (dx, dy - 8),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.42, (16, 185, 129), 1, cv2.LINE_AA)
                 elif is_hand_released_drop:
-                    # BRIGHT RED box: Hand release / drop detected -> ALARM TRIGGERED!
+                    # BRIGHT RED box: Object drop detected -> ALARM TRIGGERED!
                     cv2.rectangle(frame, (dx, dy), (dx + dw, dy + dh), (26, 26, 186), 3)
                     cv2.rectangle(frame, (dx - 1, dy - 22), (dx + 190, dy), (26, 26, 186), -1)
-                    cv2.putText(frame, "HAND RELEASE ALARM!", (dx + 4, dy - 6),
+                    cv2.putText(frame, "OBJECT DROPPED ALARM!", (dx + 4, dy - 6),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 255), 1, cv2.LINE_AA)
+                                
+            if is_fire_detected and fire_bbox:
+                fx, fy, fw, fh = fire_bbox
+                cv2.rectangle(frame, (fx, fy), (fx + fw, fy + fh), (0, 0, 255), 3)
+                cv2.putText(frame, "FIRE DETECTED!", (fx, fy - 8),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2, cv2.LINE_AA)
 
-                    # Top Alarm Banner Overlay
-                    cv2.rectangle(frame, (0, 0), (w, 32), (26, 26, 186), -1)
-                    cv2.putText(frame, "ALARM TRIGGERED: LITTER HAND RELEASE DETECTED!", (12, 22),
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2, cv2.LINE_AA)
+            # Top Alarm Banner Overlay
+            if is_hand_released_drop or is_fire_detected:
+                cv2.rectangle(frame, (0, 0), (w, 32), (26, 26, 186), -1)
+                
+                alert_msgs = []
+                if is_hand_released_drop: alert_msgs.append("LITTER DETECTED")
+                if is_fire_detected: alert_msgs.append("FIRE DETECTED")
+                
+                alert_text = "ALARM: " + " | ".join(alert_msgs)
+                cv2.putText(frame, alert_text, (12, 22),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2, cv2.LINE_AA)
 
-        # Trigger new Littering Detection Event ONLY when Hand Release occurs (8 second cooldown)
-        if is_hand_released_drop and (now_time - self.last_event_time > 8.0):
+        # Trigger new Event ONLY when (8 second cooldown)
+        has_new_event = (is_hand_released_drop or is_fire_detected)
+        if has_new_event and (now_time - self.last_event_time > 8.0):
             self.last_event_time = now_time
-            face_crop = self.extract_face_crop_base64(frame, person_bbox)
+            
+            if is_hand_released_drop:
+                face_crop = self.extract_face_crop_base64(frame, person_bbox)
+            else:
+                face_crop = ""
 
             ts_str = datetime.datetime.now().strftime("%H:%M:%S")
+            
+            if is_fire_detected:
+                title = "Fire Hazard Detected"
+            else:
+                title = "Littering Violation (Object Dropped)"
+                
             self.pending_litter_event = {
                 "id": f"det-{int(now_time)}",
-                "title": "Littering Violation (Hand Release)",
+                "title": title,
                 "confidence": "97%",
                 "timestamp": ts_str,
                 "location": f"Sector 1 {'Webcam' if self.using_webcam else 'Plaza'}",
                 "is_flagged": True,
-                "action_text": "Review Violation",
+                "action_text": "Review Hazard" if is_fire_detected else "Review Violation",
                 "face_crop_base64": face_crop,
             }
 

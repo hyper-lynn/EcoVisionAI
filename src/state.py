@@ -40,6 +40,12 @@ class MonitorState:
     fullscreen_image_b64: str = ""
     is_fullscreen_image_open: bool = False
     
+    # Arduino Settings
+    arduino_port: str = ""
+    is_arduino_connected: bool = False
+    is_arduino_settings_open: bool = False
+    available_ports: List[str] = field(default_factory=list)
+    
     # Sector statuses
     sectors: List[Dict[str, Any]] = field(default_factory=lambda: [
         {"name": "Sector 1: Plaza", "status": "Live • AI Active", "active": True, "icon": ft.Icons.VIDEOCAM},
