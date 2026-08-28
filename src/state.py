@@ -46,6 +46,11 @@ class MonitorState:
     is_arduino_settings_open: bool = False
     available_ports: List[str] = field(default_factory=list)
     
+    # Detection Settings
+    detection_sensitivity: str = "Medium"
+    simulation_auto_trigger: bool = False
+    show_pose_skeleton: bool = True
+    
     # Sector statuses
     sectors: List[Dict[str, Any]] = field(default_factory=lambda: [
         {"name": "Sector 1: Plaza", "status": "Live • AI Active", "active": True, "icon": ft.Icons.VIDEOCAM},
